@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>لوحة الأدمن - تسجيل الجرد</title>
+<title>لوحة الأدمن - إتقان</title>
 <style>
   :root{--bg:#0F172A;--card:#1E293B;--accent:#3B82F6;--ok:#10B981;--err:#EF4444;--txt:#F8FAFC;--muted:#94A3B8;--border:#334155;}
   *{box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
   body{margin:0;background:var(--bg);color:var(--txt);padding:18px}
-  .wrap{max-width:780px;margin:0 auto}
+  .wrap{max-width:820px;margin:0 auto}
   .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
   h2,h3{margin:0 0 12px}
   label{display:block;font-size:13px;color:#CBD5E1;margin-bottom:4px}
@@ -27,6 +27,7 @@
   .b-user{background:#475569;color:#fff}
   .b-off{background:#EF4444;color:#fff}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .thumb{width:90px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--border)}
   @media(max-width:560px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -46,15 +47,20 @@
   <div id="panel-box" class="hide">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <h2 style="margin:0">إعدادات صفحة العميل</h2>
+        <h2 style="margin:0">إعدادات الشركة وصفحة العميل</h2>
         <button class="sec" onclick="location.reload()">خروج</button>
       </div>
       <hr style="border-color:var(--border);margin:14px 0">
-      <label>رقم الواتساب (بكود الدولة بدون + أو مسافات، مثال: 201012345678)</label>
+      <label>اسم الشركة</label>
+      <input id="cfg-name" placeholder="إتقان لجرد الصيدليات">
+      <label>صورة / لوجو الشركة (رابط مباشر أو اختر صورة من جهازك)</label>
+      <input id="cfg-logo" placeholder="https://... أو ارفع صورة بالأسفل">
+      <input type="file" id="cfg-logo-file" accept="image/*">
+      <label>رقم الواتساب البيزنس (بكود الدولة بدون +، مثال: 201012345678)</label>
       <input id="cfg-wa" placeholder="201012345678">
-      <label>عنوان الصفحة</label>
+      <label>العنوان الرئيسي</label>
       <input id="cfg-title">
-      <label>النص الترحيبي تحت العنوان</label>
+      <label>الوصف تحت العنوان</label>
       <textarea id="cfg-sub"></textarea>
       <label>نص زرار الإرسال</label>
       <input id="cfg-btn">
@@ -66,20 +72,39 @@
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">معرض صور الصيدليات اللي اشتغلنا معاها</h3>
+        <button class="sec" onclick="loadGallery()">تحديث</button>
+      </div>
+      <label>اسم الصيدلية / عنوان الصورة</label>
+      <input id="g-title" placeholder="مثال: صيدلية الشفاء - منوف">
+      <label>وصف مختصر (اختياري)</label>
+      <input id="g-desc" placeholder="مثال: تم الانتهاء من جرد شامل في يوم واحد">
+      <label>اختر صورة من جهازك (تُضغط تلقائياً)</label>
+      <input type="file" id="g-file" accept="image/*">
+      <label>أو رابط صورة مباشر</label>
+      <input id="g-url" placeholder="https://...">
+      <button class="ok" onclick="addGallery()">إضافة الصورة للموقع</button>
+      <span id="g-msg" class="muted" style="margin-right:10px"></span>
+      <hr style="border-color:var(--border);margin:14px 0">
+      <div id="gallery-list" class="muted">جاري التحميل...</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <h3 style="margin:0">إدارة الحسابات والمستخدمين</h3>
         <button class="sec" onclick="loadUsers()">تحديث</button>
       </div>
       <div class="grid">
         <div>
-          <label>اسم المستخدم الجديد (Username)</label>
+          <label>اسم المستخدم الجديد</label>
           <input id="u-name" placeholder="مثال: ahmed">
         </div>
         <div>
-          <label>كلمة المرور (Password)</label>
+          <label>كلمة المرور</label>
           <input id="u-pass" placeholder="مثال: 123456">
         </div>
       </div>
-      <label>الصلاحية (Role)</label>
+      <label>الصلاحية</label>
       <select id="u-role">
         <option value="user">مستخدم عادي (User - جرد فقط)</option>
         <option value="owner">أونر / أدمن (Owner - صلاحيات كاملة)</option>
@@ -103,6 +128,33 @@
 <script>
 const DB = "https://jard-pharmacy-52d1c-default-rtdb.firebaseio.com";
 
+function compressImage(file, maxW=700, quality=0.72){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement("canvas");
+        c.width = img.width * scale;
+        c.height = img.height * scale;
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById("cfg-logo-file").addEventListener("change", async (e)=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  document.getElementById("cfg-logo").value = await compressImage(f, 350, 0.78);
+});
+
 async function doLogin(){
   const u = document.getElementById("l-user").value.trim().toLowerCase();
   const p = document.getElementById("l-pass").value;
@@ -117,7 +169,7 @@ async function doLogin(){
         if(info.active === false){ msg.textContent = "الحساب موقوف"; return; }
         document.getElementById("login-box").classList.add("hide");
         document.getElementById("panel-box").classList.remove("hide");
-        loadConfig(); loadUsers(); loadRegs(); return;
+        loadConfig(); loadGallery(); loadUsers(); loadRegs(); return;
       }
     }
     msg.textContent = "بيانات الدخول غير صحيحة";
@@ -127,15 +179,19 @@ async function doLogin(){
 async function loadConfig(){
   const r = await fetch(`${DB}/site_config.json`);
   const d = await r.json() || {};
+  document.getElementById("cfg-name").value = d.company_name || "إتقان لجرد الصيدليات";
+  document.getElementById("cfg-logo").value = d.company_logo || "";
   document.getElementById("cfg-wa").value = d.whatsapp || "201000000000";
-  document.getElementById("cfg-title").value = d.title || "تسجيل بيانات الصيدلية للجرد";
-  document.getElementById("cfg-sub").value = d.subtitle || "املأ بيانات الصيدلية وسيتم توجيهك مباشرة إلى واتساب لتأكيد موعد الجرد.";
+  document.getElementById("cfg-title").value = d.title || "إتقان لجرد الصيدليات بدقة وسرعة";
+  document.getElementById("cfg-sub").value = d.subtitle || "فريق متخصص في جرد الصيدليات بأحدث أنظمة الباركود مع تقارير إكسل منظمة ودقيقة 100%.";
   document.getElementById("cfg-btn").value = d.btn_text || "إرسال ومتابعة على واتساب";
   document.getElementById("cfg-header").value = d.msg_header || "طلب تسجيل جرد جديد:";
 }
 
 async function saveConfig(){
   const payload = {
+    company_name: document.getElementById("cfg-name").value.trim(),
+    company_logo: document.getElementById("cfg-logo").value.trim(),
     whatsapp: document.getElementById("cfg-wa").value.replace(/\D/g, ""),
     title: document.getElementById("cfg-title").value.trim(),
     subtitle: document.getElementById("cfg-sub").value.trim(),
@@ -145,6 +201,50 @@ async function saveConfig(){
   };
   await fetch(`${DB}/site_config.json`, { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) });
   document.getElementById("save-msg").textContent = "تم الحفظ ✓";
+}
+
+async function addGallery(){
+  const title = document.getElementById("g-title").value.trim();
+  const desc = document.getElementById("g-desc").value.trim();
+  const f = document.getElementById("g-file").files[0];
+  let image = document.getElementById("g-url").value.trim();
+  const msg = document.getElementById("g-msg");
+  if(f){ msg.textContent = "جاري ضغط الصورة..."; image = await compressImage(f, 700, 0.72); }
+  if(!image){ msg.textContent = "اختر صورة أو ضع رابط صورة"; return; }
+  const id = "img_" + Date.now();
+  await fetch(`${DB}/site_gallery/${id}.json`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ title, desc, image, created_at: new Date().toISOString() })
+  });
+  document.getElementById("g-title").value = "";
+  document.getElementById("g-desc").value = "";
+  document.getElementById("g-url").value = "";
+  document.getElementById("g-file").value = "";
+  msg.textContent = "تمت الإضافة ✓";
+  loadGallery();
+}
+
+async function loadGallery(){
+  const r = await fetch(`${DB}/site_gallery.json`);
+  const d = await r.json() || {};
+  const entries = Object.entries(d).reverse();
+  const el = document.getElementById("gallery-list");
+  if(!entries.length){ el.innerHTML = "لا توجد صور مضافة بعد."; return; }
+  el.innerHTML = entries.map(([id, x])=>`
+    <div class="item" style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+      <div style="display:flex;gap:12px;align-items:center">
+        <img class="thumb" src="${x.image||''}">
+        <div><b>${x.title||""}</b><br><span class="muted">${x.desc||""}</span></div>
+      </div>
+      <button class="err" style="padding:7px 11px" onclick="delGallery('${id}')">حذف</button>
+    </div>
+  `).join("");
+}
+
+async function delGallery(id){
+  await fetch(`${DB}/site_gallery/${id}.json`, { method: "DELETE" });
+  loadGallery();
 }
 
 async function loadUsers(){

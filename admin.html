@@ -8,27 +8,33 @@
   :root{--bg:#0F172A;--card:#1E293B;--accent:#3B82F6;--ok:#10B981;--err:#EF4444;--txt:#F8FAFC;--muted:#94A3B8;--border:#334155;}
   *{box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
   body{margin:0;background:var(--bg);color:var(--txt);padding:18px}
-  .wrap{max-width:760px;margin:0 auto}
+  .wrap{max-width:780px;margin:0 auto}
   .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
   h2,h3{margin:0 0 12px}
   label{display:block;font-size:13px;color:#CBD5E1;margin-bottom:4px}
-  input,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:#0F172A;color:var(--txt);font-size:14px;margin-bottom:12px}
+  input,select,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:#0F172A;color:var(--txt);font-size:14px;margin-bottom:12px}
   button{padding:11px 16px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:bold;cursor:pointer;font-size:14px}
   button.ok{background:var(--ok)}
   button.err{background:var(--err)}
   button.sec{background:#334155}
   .hide{display:none}
   .muted{color:var(--muted);font-size:13px}
-  .reg-item{background:#0F172A;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.7}
-  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .item{background:#0F172A;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.7}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
   a.btn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--ok);color:#fff;text-decoration:none;font-size:13px;font-weight:bold}
+  .badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:bold;margin-right:6px}
+  .b-owner{background:#3B82F6;color:#fff}
+  .b-user{background:#475569;color:#fff}
+  .b-off{background:#EF4444;color:#fff}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div id="login-box" class="card">
     <h2>دخول لوحة الأدمن</h2>
-    <p class="muted">استخدم نفس حساب الأونر (Owner) المسجل في برنامج الجرد</p>
+    <p class="muted">استخدم حساب الأونر (Owner) المسجل في برنامج الجرد</p>
     <label>اسم المستخدم (Username)</label>
     <input id="l-user" placeholder="Mohamed Hany">
     <label>كلمة المرور (Password)</label>
@@ -36,6 +42,7 @@
     <button onclick="doLogin()">دخول</button>
     <div id="l-msg" class="muted" style="margin-top:10px"></div>
   </div>
+
   <div id="panel-box" class="hide">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -56,6 +63,33 @@
       <button class="ok" onclick="saveConfig()">حفظ التعديلات</button>
       <span id="save-msg" class="muted" style="margin-right:10px"></span>
     </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">إدارة الحسابات والمستخدمين</h3>
+        <button class="sec" onclick="loadUsers()">تحديث</button>
+      </div>
+      <div class="grid">
+        <div>
+          <label>اسم المستخدم الجديد (Username)</label>
+          <input id="u-name" placeholder="مثال: ahmed">
+        </div>
+        <div>
+          <label>كلمة المرور (Password)</label>
+          <input id="u-pass" placeholder="مثال: 123456">
+        </div>
+      </div>
+      <label>الصلاحية (Role)</label>
+      <select id="u-role">
+        <option value="user">مستخدم عادي (User - جرد فقط)</option>
+        <option value="owner">أونر / أدمن (Owner - صلاحيات كاملة)</option>
+      </select>
+      <button class="ok" onclick="createUser()">إنشاء حساب</button>
+      <span id="u-msg" class="muted" style="margin-right:10px"></span>
+      <hr style="border-color:var(--border);margin:14px 0">
+      <div id="users-list" class="muted">جاري التحميل...</div>
+    </div>
+
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <h3 style="margin:0">طلبات تسجيل الصيدليات</h3>
@@ -65,8 +99,10 @@
     </div>
   </div>
 </div>
+
 <script>
 const DB = "https://jard-pharmacy-52d1c-default-rtdb.firebaseio.com";
+
 async function doLogin(){
   const u = document.getElementById("l-user").value.trim().toLowerCase();
   const p = document.getElementById("l-pass").value;
@@ -81,12 +117,13 @@ async function doLogin(){
         if(info.active === false){ msg.textContent = "الحساب موقوف"; return; }
         document.getElementById("login-box").classList.add("hide");
         document.getElementById("panel-box").classList.remove("hide");
-        loadConfig(); loadRegs(); return;
+        loadConfig(); loadUsers(); loadRegs(); return;
       }
     }
     msg.textContent = "بيانات الدخول غير صحيحة";
   }catch(e){ msg.textContent = "تعذر الاتصال بـ Firebase"; }
 }
+
 async function loadConfig(){
   const r = await fetch(`${DB}/site_config.json`);
   const d = await r.json() || {};
@@ -96,6 +133,7 @@ async function loadConfig(){
   document.getElementById("cfg-btn").value = d.btn_text || "إرسال ومتابعة على واتساب";
   document.getElementById("cfg-header").value = d.msg_header || "طلب تسجيل جرد جديد:";
 }
+
 async function saveConfig(){
   const payload = {
     whatsapp: document.getElementById("cfg-wa").value.replace(/\D/g, ""),
@@ -108,6 +146,58 @@ async function saveConfig(){
   await fetch(`${DB}/site_config.json`, { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) });
   document.getElementById("save-msg").textContent = "تم الحفظ ✓";
 }
+
+async function loadUsers(){
+  const r = await fetch(`${DB}/users.json`);
+  const d = await r.json() || {};
+  const entries = Object.entries(d);
+  const el = document.getElementById("users-list");
+  if(!entries.length){ el.innerHTML = "لا توجد حسابات."; return; }
+  el.innerHTML = entries.map(([id, u])=>{
+    const isOwner = u.role === "owner";
+    const isActive = u.active !== false;
+    return `<div class="item">
+      <b>${u.username||id}</b>
+      <span class="badge ${isOwner?'b-owner':'b-user'}">${isOwner?'Owner':'User'}</span>
+      ${!isActive ? '<span class="badge b-off">موقوف</span>' : ''}
+      <br><span class="muted">الباسورد: ${u.password||""} | المعرف: ${id}</span>
+      <div class="row">
+        <button class="sec" style="padding:7px 11px" onclick="toggleUser('${id}', ${!isActive})">${isActive?'إيقاف':'تفعيل'}</button>
+        ${id !== 'owner_1' ? `<button class="err" style="padding:7px 11px" onclick="delUser('${id}')">حذف</button>` : ''}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function createUser(){
+  const username = document.getElementById("u-name").value.trim();
+  const password = document.getElementById("u-pass").value;
+  const role = document.getElementById("u-role").value;
+  const msg = document.getElementById("u-msg");
+  if(!username || !password){ msg.textContent = "اكتب اسم المستخدم والباسورد"; return; }
+  const id = (role === "owner" ? "owner_" : "user_") + Date.now();
+  await fetch(`${DB}/users/${id}.json`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ username, password, role, active: true, created_at: new Date().toISOString() })
+  });
+  document.getElementById("u-name").value = "";
+  document.getElementById("u-pass").value = "";
+  msg.textContent = "تم إنشاء الحساب ✓";
+  loadUsers();
+}
+
+async function toggleUser(id, active){
+  await fetch(`${DB}/users/${id}/active.json`, { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(active) });
+  loadUsers();
+}
+
+async function delUser(id){
+  if(id === "owner_1") return;
+  await fetch(`${DB}/users/${id}.json`, { method: "DELETE" });
+  loadUsers();
+}
+
 async function loadRegs(){
   const r = await fetch(`${DB}/jard_registrations.json`);
   const d = await r.json() || {};
@@ -117,7 +207,7 @@ async function loadRegs(){
   el.innerHTML = entries.map(([id, x])=>{
     const pClean = String(x.phone||"").replace(/\D/g,"");
     const waTarget = pClean.startsWith("0") ? "2" + pClean : pClean;
-    return `<div class="reg-item">
+    return `<div class="item">
       <b>${x.pharmacy||""}</b> — ${x.owner_name||""}<br>
       التليفون: ${x.phone||""} | العنوان: ${x.address||""}<br>
       النوع: ${x.jard_type||""} ${x.notes ? "<br>ملاحظات: " + x.notes : ""}
@@ -128,6 +218,7 @@ async function loadRegs(){
     </div>`;
   }).join("");
 }
+
 async function delReg(id){
   await fetch(`${DB}/jard_registrations/${id}.json`, {method:"DELETE"});
   loadRegs();

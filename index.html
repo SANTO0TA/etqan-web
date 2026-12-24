@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيل الصيدلية في الجرد</title>
+<style>
+  :root{--bg:#0F172A;--card:#1E293B;--accent:#10B981;--blue:#3B82F6;--txt:#F8FAFC;--muted:#94A3B8;--border:#334155;}
+  *{box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+  .wrap{width:100%;max-width:480px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px;box-shadow:0 12px 35px rgba(0,0,0,.35)}
+  h1{margin:0 0 6px;font-size:22px;text-align:center}
+  .sub{margin:0 0 20px;color:var(--muted);font-size:14px;text-align:center;line-height:1.6}
+  label{display:block;font-size:13px;color:#CBD5E1;margin-bottom:6px;font-weight:600}
+  input,select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:#0F172A;color:var(--txt);font-size:15px;margin-bottom:14px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+  textarea{resize:vertical;min-height:80px}
+  button{width:100%;padding:14px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:bold;cursor:pointer;transition:.2s}
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.6;cursor:not-allowed}
+  .msg{margin-top:12px;text-align:center;font-size:14px;color:var(--muted)}
+  .foot{text-align:center;margin-top:14px;font-size:12px;color:var(--muted)}
+  .foot a{color:var(--blue);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1 id="page-title">تسجيل بيانات الصيدلية للجرد</h1>
+    <p class="sub" id="page-sub">املأ بيانات الصيدلية وسيتم توجيهك مباشرة إلى واتساب لتأكيد موعد الجرد.</p>
+    <form id="reg-form">
+      <label>اسم الصيدلية *</label>
+      <input id="pharmacy" required placeholder="مثال: صيدلية الشفاء">
+      <label>اسم الدكتور / المسؤول *</label>
+      <input id="owner_name" required placeholder="مثال: د. أحمد محمد">
+      <label>رقم التليفون / الواتساب *</label>
+      <input id="phone" type="tel" required placeholder="مثال: 01012345678">
+      <label>العنوان / المحافظة *</label>
+      <input id="address" required placeholder="مثال: منوف - المنوفية">
+      <label>نوع الجرد المطلوب</label>
+      <select id="jard_type">
+        <option value="جرد شامل">جرد شامل</option>
+        <option value="جرد أصناف محددة / نواقص">جرد أصناف محددة / نواقص</option>
+        <option value="جرد صلاحيات (إكسبير)">جرد صلاحيات (إكسبير)</option>
+      </select>
+      <label>ملاحظات إضافية (اختياري)</label>
+      <textarea id="notes" placeholder="أي تفاصيل تانية عن موعد الجرد أو عدد الأصناف..."></textarea>
+      <button type="submit" id="submit-btn">إرسال ومتابعة على واتساب</button>
+      <div class="msg" id="msg"></div>
+    </form>
+  </div>
+  <div class="foot"><a href="admin.html">لوحة الإدارة</a></div>
+</div>
+<script>
+const DB = "https://jard-pharmacy-52d1c-default-rtdb.firebaseio.com";
+let CONFIG = {
+  whatsapp: "201000000000",
+  title: "تسجيل بيانات الصيدلية للجرد",
+  subtitle: "املأ بيانات الصيدلية وسيتم توجيهك مباشرة إلى واتساب لتأكيد موعد الجرد.",
+  btn_text: "إرسال ومتابعة على واتساب",
+  msg_header: "طلب تسجيل جرد جديد:"
+};
+async function loadConfig(){
+  try{
+    const r = await fetch(`${DB}/site_config.json`);
+    const d = await r.json();
+    if(d){
+      CONFIG = {...CONFIG, ...d};
+      document.getElementById("page-title").textContent = CONFIG.title;
+      document.getElementById("page-sub").textContent = CONFIG.subtitle;
+      document.getElementById("submit-btn").textContent = CONFIG.btn_text;
+    }
+  }catch(e){}
+}
+loadConfig();
+function cleanPhone(p){ return String(p || "").replace(/\D/g, ""); }
+document.getElementById("reg-form").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const btn = document.getElementById("submit-btn");
+  const msg = document.getElementById("msg");
+  btn.disabled = true;
+  msg.textContent = "جاري حفظ البيانات...";
+  const data = {
+    pharmacy: document.getElementById("pharmacy").value.trim(),
+    owner_name: document.getElementById("owner_name").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    jard_type: document.getElementById("jard_type").value,
+    notes: document.getElementById("notes").value.trim(),
+    created_at: new Date().toISOString()
+  };
+  try{
+    const id = "reg_" + Date.now();
+    await fetch(`${DB}/jard_registrations/${id}.json`, {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(data)
+    });
+  }catch(err){}
+  const waNum = cleanPhone(CONFIG.whatsapp);
+  const textLines = [
+    CONFIG.msg_header,
+    `• اسم الصيدلية: ${data.pharmacy}`,
+    `• المسؤول: ${data.owner_name}`,
+    `• رقم التليفون: ${data.phone}`,
+    `• العنوان: ${data.address}`,
+    `• نوع الجرد: ${data.jard_type}`,
+    data.notes ? `• ملاحظات: ${data.notes}` : ""
+  ].filter(Boolean).join("\n");
+  msg.textContent = "تم التسجيل بنجاح! جاري تحويلك إلى واتساب...";
+  window.location.href = `https://wa.me/${waNum}?text=${encodeURIComponent(textLines)}`;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الأدمن - تسجيل الجرد</title>
+<style>
+  :root{--bg:#0F172A;--card:#1E293B;--accent:#3B82F6;--ok:#10B981;--err:#EF4444;--txt:#F8FAFC;--muted:#94A3B8;--border:#334155;}
+  *{box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--txt);padding:18px}
+  .wrap{max-width:760px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
+  h2,h3{margin:0 0 12px}
+  label{display:block;font-size:13px;color:#CBD5E1;margin-bottom:4px}
+  input,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:#0F172A;color:var(--txt);font-size:14px;margin-bottom:12px}
+  button{padding:11px 16px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:bold;cursor:pointer;font-size:14px}
+  button.ok{background:var(--ok)}
+  button.err{background:var(--err)}
+  button.sec{background:#334155}
+  .hide{display:none}
+  .muted{color:var(--muted);font-size:13px}
+  .reg-item{background:#0F172A;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.7}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  a.btn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--ok);color:#fff;text-decoration:none;font-size:13px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="login-box" class="card">
+    <h2>دخول لوحة الأدمن</h2>
+    <p class="muted">استخدم نفس حساب الأونر (Owner) المسجل في برنامج الجرد</p>
+    <label>اسم المستخدم (Username)</label>
+    <input id="l-user" placeholder="Mohamed Hany">
+    <label>كلمة المرور (Password)</label>
+    <input id="l-pass" type="password" placeholder="Password">
+    <button onclick="doLogin()">دخول</button>
+    <div id="l-msg" class="muted" style="margin-top:10px"></div>
+  </div>
+  <div id="panel-box" class="hide">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">إعدادات صفحة العميل</h2>
+        <button class="sec" onclick="location.reload()">خروج</button>
+      </div>
+      <hr style="border-color:var(--border);margin:14px 0">
+      <label>رقم الواتساب (بكود الدولة بدون + أو مسافات، مثال: 201012345678)</label>
+      <input id="cfg-wa" placeholder="201012345678">
+      <label>عنوان الصفحة</label>
+      <input id="cfg-title">
+      <label>النص الترحيبي تحت العنوان</label>
+      <textarea id="cfg-sub"></textarea>
+      <label>نص زرار الإرسال</label>
+      <input id="cfg-btn">
+      <label>أول سطر في رسالة الواتساب</label>
+      <input id="cfg-header">
+      <button class="ok" onclick="saveConfig()">حفظ التعديلات</button>
+      <span id="save-msg" class="muted" style="margin-right:10px"></span>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">طلبات تسجيل الصيدليات</h3>
+        <button class="sec" onclick="loadRegs()">تحديث</button>
+      </div>
+      <div id="regs-list" class="muted">جاري التحميل...</div>
+    </div>
+  </div>
+</div>
+<script>
+const DB = "https://jard-pharmacy-52d1c-default-rtdb.firebaseio.com";
+async function doLogin(){
+  const u = document.getElementById("l-user").value.trim().toLowerCase();
+  const p = document.getElementById("l-pass").value;
+  const msg = document.getElementById("l-msg");
+  msg.textContent = "جاري التحقق...";
+  try{
+    const r = await fetch(`${DB}/users.json`);
+    const users = await r.json() || {};
+    for(const info of Object.values(users)){
+      if(info && String(info.username||"").trim().toLowerCase()===u && String(info.password||"")===p){
+        if(info.role !== "owner"){ msg.textContent = "هذه اللوحة للأونر فقط"; return; }
+        if(info.active === false){ msg.textContent = "الحساب موقوف"; return; }
+        document.getElementById("login-box").classList.add("hide");
+        document.getElementById("panel-box").classList.remove("hide");
+        loadConfig(); loadRegs(); return;
+      }
+    }
+    msg.textContent = "بيانات الدخول غير صحيحة";
+  }catch(e){ msg.textContent = "تعذر الاتصال بـ Firebase"; }
+}
+async function loadConfig(){
+  const r = await fetch(`${DB}/site_config.json`);
+  const d = await r.json() || {};
+  document.getElementById("cfg-wa").value = d.whatsapp || "201000000000";
+  document.getElementById("cfg-title").value = d.title || "تسجيل بيانات الصيدلية للجرد";
+  document.getElementById("cfg-sub").value = d.subtitle || "املأ بيانات الصيدلية وسيتم توجيهك مباشرة إلى واتساب لتأكيد موعد الجرد.";
+  document.getElementById("cfg-btn").value = d.btn_text || "إرسال ومتابعة على واتساب";
+  document.getElementById("cfg-header").value = d.msg_header || "طلب تسجيل جرد جديد:";
+}
+async function saveConfig(){
+  const payload = {
+    whatsapp: document.getElementById("cfg-wa").value.replace(/\D/g, ""),
+    title: document.getElementById("cfg-title").value.trim(),
+    subtitle: document.getElementById("cfg-sub").value.trim(),
+    btn_text: document.getElementById("cfg-btn").value.trim(),
+    msg_header: document.getElementById("cfg-header").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+  await fetch(`${DB}/site_config.json`, { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) });
+  document.getElementById("save-msg").textContent = "تم الحفظ ✓";
+}
+async function loadRegs(){
+  const r = await fetch(`${DB}/jard_registrations.json`);
+  const d = await r.json() || {};
+  const entries = Object.entries(d).reverse();
+  const el = document.getElementById("regs-list");
+  if(!entries.length){ el.innerHTML = "لا توجد طلبات حالياً."; return; }
+  el.innerHTML = entries.map(([id, x])=>{
+    const pClean = String(x.phone||"").replace(/\D/g,"");
+    const waTarget = pClean.startsWith("0") ? "2" + pClean : pClean;
+    return `<div class="reg-item">
+      <b>${x.pharmacy||""}</b> — ${x.owner_name||""}<br>
+      التليفون: ${x.phone||""} | العنوان: ${x.address||""}<br>
+      النوع: ${x.jard_type||""} ${x.notes ? "<br>ملاحظات: " + x.notes : ""}
+      <div class="row">
+        <a class="btn" target="_blank" href="https://wa.me/${waTarget}">مراسلة واتساب</a>
+        <button class="err" style="padding:8px 12px" onclick="delReg('${id}')">حذف</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+async function delReg(id){
+  await fetch(`${DB}/jard_registrations/${id}.json`, {method:"DELETE"});
+  loadRegs();
+}
+</script>
+</body>
+</html>

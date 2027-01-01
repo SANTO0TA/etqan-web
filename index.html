@@ -333,6 +333,39 @@
     font-size:13px;font-weight:800;border-top:2px solid var(--green-bg);margin-top:24px;
   }
 </style>
+<style id="etqan-zoom-intro-style">
+#etqan-zoom-intro{
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#072742;
+  opacity:1;
+  transition:opacity .45s ease, visibility .45s ease;
+}
+#etqan-zoom-intro.is-done{
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+#etqan-zoom-intro img{
+  width:min(240px,62vw);
+  aspect-ratio:1/1;
+  object-fit:contain;
+  border-radius:24px;
+  background:#072742;
+  padding:10px;
+  box-shadow:0 24px 60px rgba(0,0,0,.35);
+  animation:etqanZoomIn 1.55s cubic-bezier(.16,1,.3,1) forwards;
+}
+@keyframes etqanZoomIn{
+  0%{transform:scale(.45);opacity:.15}
+  65%{transform:scale(1.06);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+</style>
 </head>
 <body>
 
